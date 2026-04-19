@@ -1,0 +1,21 @@
+# Prevent Valve's 99-steamos-automount.rules from grabbing internal SteamOS A/B
+# system partitions on custom SATA hardware.
+#
+# On stock Steam Deck the internal eMMC/NVMe doesn't match the sd* pattern in
+# 99-steamos-automount.rules, so internal partitions are skipped. On custom
+# hardware with SATA storage the internal disk IS /dev/sd*, so every partition
+# on it (including the inactive A/B slot's /var) gets auto-mounted under
+# /run/media/deck/. That breaks SteamOS updates: when rauc-override.sh runs
+# steamos-chroot into the freshly-written inactive slot, it fails with
+# "fsconfig system call failed: Stale file handle" trying to mount the /etc
+# overlay, and the update is rolled back.
+#
+# This rule matches the standard SteamOS GPT partition labels by
+# ID_PART_ENTRY_NAME (set by Valve's partitioning), so it's independent of
+# which physical disk /dev/sd* slot they land on, and it survives SteamOS
+# rootfs swaps because it lives in /etc (overlay, persisted on /var).
+#
+# See: https://github.com/valvesoftware/steamos/issues/2055
+# See: https://github.com/actimmo/steamos-sata-update-fix
+
+ENV{ID_PART_ENTRY_NAME}=="rootfs-A|rootfs-B|var-A|var-B|efi-A|efi-B", ENV{SYSTEMD_READY}="0", ENV{UDISKS_IGNORE}="1"
